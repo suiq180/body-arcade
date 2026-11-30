@@ -1,0 +1,44 @@
+#ar-noise { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; }
+#ar-panel { position: absolute; z-index: 3; top: 84px; left: 24px; width: 214px; padding: 8px 10px 9px; border: 1px solid #b39a7938; border-left: 2px solid #8f3a33; background: linear-gradient(145deg, #1b1713e6, #100e0ccc); box-shadow: 0 8px 28px #0008; font-family: monospace; font-size: 10px; pointer-events: none; }
+#ar-panel button { pointer-events: auto; }
+.ar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; color: #d9b89a; letter-spacing: .12em; }
+.ar-head b { font-size: 10px; font-weight: 600; }
+.ar-head small { color: #a8776c; font-size: 8px; }
+.ar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 18px; color: #aaa094; letter-spacing: .08em; }
+.ar-row em { color: #8f8578; font-style: normal; }
+.ar-row em.on { color: #e9a79c; }
+.ar-row em.danger { color: #ff6b5a; text-shadow: 0 0 6px #ff3a2a; animation: ar-blink .7s steps(2) infinite; }
+.ar-row em.safe { color: #8fc2b2; }
+.ar-controls button { padding: 2px 7px; border: 1px solid #c3ad9240; background: #130f0dd9; color: #a89d90; font: inherit; letter-spacing: .08em; cursor: pointer; }
+.ar-controls button:hover { border-color: #b87867; }
+.ar-controls button.on { border-color: #a4443a; background: #2a1411e6; }
+.ar-controls { display: none; margin-top: 3px; }
+#ar-panel.cctv-on .ar-controls { display: flex; }
+.ar-controls button { flex: 1; padding: 4px 4px; font-size: 9px; }
+#ar-alert { min-height: 26px; margin: 6px 0 0; padding-top: 5px; border-top: 1px solid #c3ad9220; color: #b7ab9c; font-family: inherit; font-size: 10px; line-height: 1.35; }
+#ar-alert.danger { color: #ff8070; }
+#ar-tag { position: fixed; z-index: 4; left: 0; top: 0; pointer-events: none; border: 1px solid #ff4a3a; box-shadow: 0 0 12px #ff2a1a66, inset 0 0 10px #ff2a1a33; font-family: monospace; will-change: transform; }
+#ar-tag.hidden { display: none; }
+#ar-tag b { position: absolute; left: -1px; bottom: 100%; padding: 1px 5px; background: #ff4a3a; color: #1a0907; font-size: 10px; letter-spacing: .1em; white-space: nowrap; }
+#ar-tag span { position: absolute; left: -1px; top: 100%; margin-top: 2px; color: #ff9a8c; font-size: 9px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#ar-tag.human { border-color: #8fc2b2; box-shadow: 0 0 8px #8fc2b244; }
+#ar-tag.human b { background: #8fc2b2; }
+#ar-tag.human span { color: #bfe0d5; }
+#ar-tag.scan { border: 1px dashed #d6b57a; box-shadow: none; }
+#ar-tag.scan b { background: #d6b57a; }
+#ar-tag.scan span { color: #e8d3a8; }
+#ar-tag.ghost { animation: ar-blink .6s steps(2) infinite; }
+@keyframes ar-blink { 50% { opacity: .55; } }
+@media (max-width: 700px) {
+  #ar-panel { top: 100px; left: 11px; width: calc(100vw - 22px); max-width: 330px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; padding: 5px 8px; font-size: 9px; }
+  .ar-head, #ar-alert, .ar-controls { grid-column: 1 / -1; }
+  .ar-head { margin-bottom: 2px; }
+  .ar-row { min-height: 15px; }
+  #ar-alert { min-height: 0; margin-top: 3px; padding-top: 3px; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-height: 500px) {
+  #ar-panel { padding: 5px 8px; }
+  .ar-row { min-height: 15px; }
+  #ar-alert { min-height: 0; margin-top: 3px; padding-top: 3px; }
+}
+@media (prefers-reduced-motion: reduce) { #ar-tag.ghost, .ar-row em.danger { animation: none; } }

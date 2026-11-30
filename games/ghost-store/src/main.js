@@ -1,37 +1,33 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import './style.css';
+import {createArSystem} from './ar.js';
+import {createViewControls} from './view-controls.js';
+import {createRemoteHost} from './remote-host.js';
+import {difficultyForRound, gradeDecision, shuffled} from './difficulty.js';
+import {createScareImageSelector} from './scare-images.js';
+import {CUSTOMER_LOOK,tintCustomerMaterial} from './customer-material.js';
 const app=document.querySelector('#app');
-app.innerHTML=`<div id="scene"></div><div id="vignette" aria-hidden="true"></div><div id="cctv-overlay" aria-hidden="true"><div class="cctv-label">CAM 01 · FRONT COUNTER</div><div class="cctv-time" id="cctv-time">00:00:00</div><div class="cctv-rec">● REC</div></div><header id="hud"><div class="brand"><span class="brand-mark">24H</span><span><strong>별밤 편의점</strong><small>SEOUL · 야간근무 00:00—08:00</small></span></div><div class="stats"><span id="clock"><small>REMAINING</small>08:00</span><span id="money"><small>SALES</small>₩0</span><span id="mental"><small>MENTAL</small>■■■■■</span><span id="score"><small>DECISIONS</small>0 / 0</span></div></header><main id="panel"><div class="panel-kicker" id="panel-kicker">NIGHT SHIFT · 001</div><h2 id="visitor">계산대 앞을 확인하세요</h2><p id="dialog">새벽의 편의점은 유난히 조용합니다.</p><div id="clues"></div><p id="hint">손님이 도착하면 단서를 확인하고 판단하세요.</p><div id="actions"><button id="pay" class="selected"><b>01</b> 계산</button><button id="ban"><b>02</b> 퇴치</button><button id="cctv"><b>03</b> CCTV</button><button id="torch"><b>04</b> 손전등</button></div><p id="status" role="status"></p></main><footer id="setup"><button id="config">INPUT CONFIG</button><button id="restart">RESTART SHIFT</button><button id="audio-toggle" aria-pressed="false">AUDIO OFF</button><span id="padstatus">GAMEPAD · 연결 대기 / 키보드 사용 가능</span></footer><div id="start-screen"><div class="start-card"><span class="eyebrow">NIGHT SHIFT · 00:00—08:00</span><h1>귀신도<br>편의점에 옵니다</h1><p>마지막 손님이 떠난 뒤에도,<br>매장의 문은 다시 열립니다.</p><button id="start-game">근무 시작 <span>ENTER</span></button><small>헤드폰 권장 · 키보드 / 아케이드 컨트롤러</small></div></div><div id="overlay" class="hidden"><div class="modal"><span class="eyebrow">CONTROLLER SETUP</span><h2>조이스틱 입력 설정</h2><p>물리 버튼을 누르거나 키보드 키를 눌러 명령을 지정하세요.</p><div id="mapping"></div><p id="capture"></p><button id="close">닫기</button></div></div>`;
+app.innerHTML=`<div id="scene"></div><div id="vignette" aria-hidden="true"></div><header id="hud"><div class="brand"><span class="brand-mark">24H</span><span><strong>별밤 편의점</strong><small>SEOUL · 야간근무 00:00—08:00</small></span></div><div class="stats"><span id="clock"><small>REMAINING</small>08:00</span><span id="money"><small>SALES</small>₩0</span><span id="mental"><small>MENTAL</small>■■■■■</span><span id="score"><small>SCORE</small>0</span></div></header><main id="panel"><div class="panel-kicker" id="panel-kicker">NIGHT SHIFT · 001</div><h2 id="visitor">계산대 앞을 확인하세요</h2><p id="dialog">새벽의 편의점은 유난히 조용합니다.</p><p id="decision-time"></p><div id="actions"><button id="pay" class="selected"><b>01</b> 계산</button><button id="ban"><b>02</b> 퇴치</button></div><p id="status" role="status"></p></main><footer id="setup"><button id="config">INPUT CONFIG</button><button id="restart">RESTART SHIFT</button><button id="audio-toggle" aria-pressed="false">AUDIO OFF</button><span id="padstatus">GAMEPAD · 연결 대기 / 키보드 사용 가능</span></footer><div id="start-screen"><div class="start-card"><span class="eyebrow">NIGHT SHIFT · 00:00—08:00</span><h1>귀신도<br>편의점에 옵니다</h1><p>마지막 손님이 떠난 뒤에도,<br>매장의 문은 다시 열립니다.</p><button id="start-game">근무 시작 <span>ENTER</span></button><small>헤드폰 권장 · 키보드 / 아케이드 컨트롤러</small></div></div><div id="overlay" class="hidden"><div class="modal"><span class="eyebrow">CONTROLLER SETUP</span><h2>조이스틱 입력 설정</h2><p>물리 버튼을 누르거나 키보드 키를 눌러 명령을 지정하세요.</p><div id="mapping"></div><p id="capture"></p><button id="close">닫기</button></div></div>`;
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x171310);scene.fog=new THREE.Fog(0x171310,19,37);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,100);camera.position.set(0,2.2,6.6);camera.lookAt(0,1.6,-2);
 const scareShade=new THREE.Mesh(new THREE.PlaneGeometry(40,24),new THREE.MeshBasicMaterial({color:0x050302,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
 scareShade.position.z=-4.5;scareShade.renderOrder=1;camera.add(scareShade);
-const scareFace=new THREE.Group();scareFace.position.set(0,-.02,-4.5);camera.add(scareFace);
-function scarePart(geometry,material,x,y,z,scale,rotationZ=0){
-  material.transparent=true;material.opacity=1;
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.scale.set(...scale);mesh.rotation.z=rotationZ;mesh.renderOrder=2;scareFace.add(mesh);return mesh;
-}
-const scareSkin=new THREE.MeshBasicMaterial({color:0xb7a69a});
-const scareHair=new THREE.MeshBasicMaterial({color:0x151210});
-const scareSocket=new THREE.MeshBasicMaterial({color:0x211715});
-const scareEye=new THREE.MeshBasicMaterial({color:0xc2b7a9});
-const scareMouth=new THREE.MeshBasicMaterial({color:0x160d0c});
-const scareTeeth=new THREE.MeshBasicMaterial({color:0x9d8e7c});
-scarePart(new THREE.SphereGeometry(1,28,20),scareSkin,0,0,0,[.48,.61,.27]);
-scarePart(new THREE.SphereGeometry(1,20,14),scareHair,0,.43,-.035,[.49,.31,.28]);
-for(const side of [-1,1]){
-  const brow=side<0?-1:1;
-  scarePart(new THREE.SphereGeometry(1,16,12),scareSocket,side*.17,.1,.235,[.12,.17,.035],brow*.12);
-  scarePart(new THREE.SphereGeometry(1,14,10),scareEye,side*.17,.08,.27,[.038,.052,.022]);
-  scarePart(new THREE.SphereGeometry(1,12,10),scareSocket,side*.17,.08,.29,[.02,.035,.012]);
-  scarePart(new THREE.CapsuleGeometry(.035,.12,3,7),scareHair,side*.17,.285,.23,[1,.72,.7],-brow*.19);
-}
-scarePart(new THREE.SphereGeometry(1,16,12),scareSkin,0,-.035,.295,[.055,.085,.075]);
-scarePart(new THREE.SphereGeometry(1,18,14),scareMouth,0,-.31,.225,[.14,.19,.045]);
-scarePart(new THREE.BoxGeometry(.17,.035,.018),scareTeeth,0,-.235,.272,[1,1,1]);
-scareFace.visible=false;
+const scareScreen=document.createElement('div');
+scareScreen.id='scare-screen';scareScreen.hidden=true;
+scareScreen.innerHTML='<img alt="귀신 등장" hidden><p role="status"></p>';
+app.append(scareScreen);
+const scareImage=scareScreen.querySelector('img'),scareMessage=scareScreen.querySelector('p');
+const scareImages=createScareImageSelector({base:import.meta.env.BASE_URL+'games/ghost-store/',load:src=>new Promise((resolve,reject)=>{
+  const image=new Image(),timer=setTimeout(()=>{image.onload=null;image.onerror=null;reject(new Error('이미지 로딩 시간 초과'));},3000);
+  image.onload=()=>{clearTimeout(timer);resolve();};
+  image.onerror=()=>{clearTimeout(timer);reject(new Error('이미지를 불러오지 못했습니다.'));};
+  image.src=src;
+})});
+const pauseScreen=document.createElement('div');
+pauseScreen.id='pause-screen';pauseScreen.hidden=true;pauseScreen.textContent='일시정지 · Start / Esc';
+app.append(pauseScreen);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector('#scene').append(renderer.domElement);
 const pmremGenerator=new THREE.PMREMGenerator(renderer);scene.environment=pmremGenerator.fromScene(new RoomEnvironment(),.04).texture;pmremGenerator.dispose();
 const ambientLight=new THREE.HemisphereLight(0xb8a99a,0x171311,.48);scene.add(ambientLight);
@@ -209,7 +205,7 @@ async function loadShelfModels(){
     assetWarnings.push(warning);$('status').textContent=warning;console.error(error);
   }
 }
-void loadShelfModels();
+const shelfModelsReady=loadShelfModels();
 box(1.25,2.9,.8,5.78,1.46,-6.3,0,materials.trim);
 box(1.2,2.5,.025,5.78,1.5,-5.91,0,materials.glass);
 const fridgeFrame=new THREE.MeshStandardMaterial({color:0x68635a,roughness:.38,metalness:.68});
@@ -251,7 +247,9 @@ async function loadCounterModel(){
     assetWarnings.push(warning);$('status').textContent=warning;console.error(error);
   }
 }
-void loadCounterModel();
+const counterModelReady=loadCounterModel();
+let collisionWorldReady=false;
+Promise.all([shelfModelsReady,counterModelReady]).then(()=>{collisionWorldReady=true;});
 box(2,.1,.22,0,4.7,-1,0,materials.light);
 const ceilingFixtures=[];
 for(const z of [-6,-2,2])for(const x of [-2,2]){
@@ -264,7 +262,7 @@ for(const z of [-6,-2,2])for(const x of [-2,2]){
   ceilingLamp.position.set(x,4.45,z);ceilingLamp.userData.baseIntensity=lit?(fixtureIndex===2?2.1:3.1):.025;ceilingLamp.userData.diffuser=diffuser;ceilingLamp.userData.baseGlow=lit?.4:.035;scene.add(ceilingLamp);ceilingFixtures.push(ceilingLamp);
 }
 const appearances=[
-  {skin:0xe2b99c,hair:0x49372f,outfit:0x426b87,pants:0x273444,hairStyle:'short',accessory:'hoodie'},
+  {...CUSTOMER_LOOK,pants:0x273444,hairStyle:'short',accessory:'hoodie'},
   {skin:0xd2a88f,hair:0x201a20,outfit:0x655260,pants:0x282a33,hairStyle:'long',accessory:'scarf'},
   {skin:0xc89577,hair:0x30251f,outfit:0x5b6264,pants:0x30343b,hairStyle:'short',accessory:'tie'},
   {skin:0xe3c8b4,hair:0x15171e,outfit:0x252b39,pants:0x20232d,hairStyle:'long',accessory:'coat'},
@@ -352,16 +350,7 @@ async function loadCustomerModels(){
         const tint=object.material;
         object.material=Array.isArray(tint)?tint.map(material=>material.clone()):tint.clone();
         const variants=Array.isArray(object.material)?object.material:[object.material];
-        variants.forEach(material=>{
-          const name=material.name.toLowerCase();
-          if(name.includes('casual'))material.color.lerp(new THREE.Color(look.outfit),.24);
-          else if(name.includes('skin')){
-            material.color.lerp(new THREE.Color(look.skin),.12);
-            if([1,3,5].includes(index))material.color.lerp(new THREE.Color(0xb9b8b1),.2);
-          }
-          else if(name.includes('hair'))material.color.lerp(new THREE.Color(look.hair),.16);
-          material.envMapIntensity=1;material.roughness=Math.max(material.roughness||.6,.38);
-        });
+        variants.forEach(material=>tintCustomerMaterial(material,look));
       });
       const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3());
       model.position.set(-center.x,-bounds.min.y,-center.z);actor.root.add(model);actor.realModel=model;
@@ -377,12 +366,16 @@ async function loadCustomerModels(){
     assetWarnings.push(warning);$('status').textContent=warning;console.error(error);
   }
 }
-void loadCustomerModels();
+const customerModelsReady=loadCustomerModels();
 let activeActor=characterActors[0],person=activeActor.root;
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.5,24),new THREE.MeshBasicMaterial({color:0x08080b,transparent:true,opacity:.4,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;scene.add(shadow);
-let state={money:0,mental:5,correct:0,total:0,remaining:480,active:false,ghost:false,selection:0,cctv:false,torch:false,over:false,started:false};let customerPhase='idle',route=[],routeIndex=0,phaseElapsed=0,browseDuration=1.8,audioContext=null,audioMaster=null,audioEnabled=false;
-let scareActive=false,scareElapsed=0,scareFinishAfter=false,scareLights=[],scareCameraPosition=new THREE.Vector3(),scareCameraQuaternion=new THREE.Quaternion();
-let previousGait=0;
+let state={money:0,points:0,round:0,mental:5,correct:0,total:0,remaining:480,active:false,ghost:false,selection:0,over:false,started:false};let customerPhase='idle',route=[],routeIndex=0,phaseElapsed=0,browseDuration=1.8,audioContext=null,audioMaster=null,audioEnabled=false;
+let scareActive=false,scarePhase='READY',scareElapsed=0,scareStartedAt=0,scareTimer=null,scareGeneration=0,scareFinishAfter=false,scareLights=[],scareCameraPosition=new THREE.Vector3(),scareCameraQuaternion=new THREE.Quaternion(),gamePaused=false,gameEpoch=0;
+let previousGait=0,ghostBehavior=0,ghostMotionOffset=0;
+let customerReady=false;
+$('start-game').disabled=true;$('restart').disabled=true;
+const customerLoading=document.createElement('small');customerLoading.textContent='손님 캐릭터 준비 중…';$('start-game').after(customerLoading);
+customerModelsReady.then(()=>{customerReady=true;$('start-game').disabled=false;$('restart').disabled=false;customerLoading.remove();});
 function startAmbience(){
   if(!audioContext){audioContext=new AudioContext();audioMaster=audioContext.createGain();audioMaster.gain.value=.32;audioMaster.connect(audioContext.destination);
     for(const [frequency,gainValue,type] of [[58,.018,'sine'],[91,.009,'triangle'],[120,.006,'sawtooth']]){
@@ -422,31 +415,33 @@ function playScareSound(){
   }
 }
 const customers=[['늦은 밤의 학생','이 음료 계산해주세요.','영수증을 부탁해요.',false],['젖은 우산의 손님','밖에 비가... 내렸나요?','여기 몇 년도죠?',true],['피곤한 회사원','삼각김밥 하나요.','교통카드로 결제할게요.',false],['검은 코트의 손님','거울에는 제가 안 보이나요?','아무것도 기억나지 않아요.',true],['동네 주민','오늘도 야근하시네요.','봉투는 괜찮아요.',false],['새벽의 방문자','문은 잠겨 있었는데요.','저는 이미 죽었어요.',true]];
-let index=-1,previousAppearance=-1;
+let index=-1,customerBag=[];
 const phaseLabels={entering:'입장 중',browsing:'진열대 확인 중',approaching:'계산대로 이동 중',waiting:'계산 대기',leaving:'퇴장 중',complete:'근무 종료'};
-function updatePhaseLabel(phase=customerPhase){$('panel-kicker').textContent=`손님 ${String(Math.max(0,index+1)).padStart(2,'0')} · ${phaseLabels[phase]||'대기'}`;}
+function updatePhaseLabel(phase=customerPhase){$('panel-kicker').textContent=`손님 ${String(state.round).padStart(2,'0')} · ${phaseLabels[phase]||'대기'}`;}
 function setRoute(phase,points){customerPhase=phase;route=points.map(([x,z])=>new THREE.Vector3(x,0,z));routeIndex=0;phaseElapsed=0;updatePhaseLabel(phase);}
 function next(){
   if(state.over||!state.started)return;
-  index=(index+1)%customers.length;state.ghost=customers[index][3];state.active=false;state.cctv=false;state.torch=false;
-  $('cctv-overlay').classList.remove('visible');
+  scarePhase='READY';
+  if(!customerBag.length)customerBag=shuffled(customers.map((_,i)=>i));
+  index=customerBag.pop();state.round++;state.ghost=customers[index][3];state.active=false;
+  console.debug('게임 손님 이벤트:', `${gameEpoch}:${state.round}`, state.ghost?'ghost':'person');
+  arSystem.resetVisit();
   for(const actor of characterActors)actor.root.visible=false;
-  let appearanceIndex;do{appearanceIndex=Math.floor(Math.random()*characterActors.length);}while(characterActors.length>1&&appearanceIndex===previousAppearance);
-  previousAppearance=appearanceIndex;activeActor=characterActors[appearanceIndex];person=activeActor.root;person.position.set(0,0,-11.35);person.rotation.y=0;person.visible=true;
-  activeActor.ghostDetails.forEach(detail=>detail.visible=state.ghost);
-  shadow.visible=!state.ghost;shadow.position.set(0,.025,-11.35);
-  activeActor.item.visible=false;browseDuration=1.35+(index%3)*.45;
-  const browseX=index%2===0?2.7:-2.55,customerX=index%2===0?-.65:.65;
+  activeActor=characterActors[0];person=activeActor.root;person.position.set(-.65,0,1.05);person.rotation.y=0;person.visible=true;
+  ghostBehavior=Math.floor(Math.random()*3);ghostMotionOffset=Math.random()*Math.PI*2;
+  activeActor.ghostDetails.forEach(detail=>detail.visible=false);
+  shadow.visible=true;shadow.position.set(-.65,.025,1.05);
+  activeActor.item.visible=true;browseDuration=1.35+Math.random()*.9;
+  const browseX=Math.random()<.5?2.7:-2.55,customerX=-.65;
   person.userData.routePoints={browseX,customerX};
-  setRoute('entering',[[0,-9.2],[browseX,-7.45]]);
-  triggerDoor(4000);
-  $('visitor').textContent=customers[index][0];$('dialog').textContent='“'+customers[index][1]+'”';$('clues').textContent='대화 단서: '+customers[index][2];$('hint').textContent='손님이 매장을 살펴보는 중입니다. 계산대에 도착할 때까지 기다리세요.';$('status').textContent=assetWarnings.join(' · ');update();
+  setRoute('waiting',[]);state.active=true;
+  $('visitor').textContent=`손님 ${String(state.round).padStart(2,'0')}`;$('dialog').textContent='“계산 부탁드려요.”';$('decision-time').textContent='';$('status').textContent=assetWarnings.join(' · ');update();
 }
 function update(){
   $('clock').innerHTML=`<small>REMAINING</small>${String(Math.floor(state.remaining/60)).padStart(2,'0')}:${String(state.remaining%60).padStart(2,'0')}`;
   $('money').innerHTML=`<small>SALES</small>₩${state.money.toLocaleString()}`;
   $('mental').innerHTML=`<small>MENTAL</small>${'■'.repeat(Math.max(0,state.mental))}${'□'.repeat(Math.min(5,Math.max(0,5-state.mental)))}`;
-  $('score').innerHTML=`<small>DECISIONS</small>${state.correct} / ${state.total}`;
+  $('score').innerHTML=`<small>SCORE</small>${state.points.toLocaleString()}`;
   [...$('actions').children].forEach((button,i)=>button.classList.toggle('selected',i===state.selection));
   updateActionControls();
 }
@@ -458,21 +453,45 @@ function updateActionControls(){
   });
 }
 function startGame(){
-  if(state.started&&!state.over)return;
+  if(!customerReady||(state.started&&!state.over))return;
   $('start-screen').classList.add('hidden');state.started=true;state.over=false;startAmbience();next();
 }
-function startScare(){
-  if(scareActive)return;
-  state.cctv=false;state.torch=false;$('cctv-overlay').classList.remove('visible');
-  scareActive=true;scareElapsed=0;scareCameraPosition.copy(camera.position);scareCameraQuaternion.copy(camera.quaternion);
+function triggerJumpscare(){
+  if(scarePhase!=='READY')return false;
+  scarePhase='ACTIVE';
+  const generation=++scareGeneration;
+  scareActive=true;scareElapsed=0;scareStartedAt=performance.now();scareScreen.hidden=false;
+  scareImage.hidden=true;scareImage.removeAttribute('src');scareMessage.textContent='귀신 이미지를 불러오는 중…';
+  scareCameraPosition.copy(camera.position);scareCameraQuaternion.copy(camera.quaternion);
   scareLights=[ambientLight,keyLight,lamp,fridgeLight,...ceilingFixtures].map(light=>({light,intensity:light.intensity,glow:light.userData.diffuser?.emissiveIntensity}));
-  scareFace.visible=true;scareFace.position.set(0,-.02,-4.5);scareFace.scale.setScalar(.02);scareShade.material.opacity=0;
+  scareShade.material.opacity=0;
   updateActionControls();
-  playScareSound();
+  try{playScareSound();}catch(error){console.error('공포 효과음 재생 실패:',error);}
+  void (async()=>{
+    try{
+      const image=await scareImages.select(()=>scareActive&&generation===scareGeneration);
+      if(!image)return;
+      scareImage.src=image;scareImage.hidden=false;scareMessage.textContent='';
+    }catch(error){
+      if(!scareActive||generation!==scareGeneration)return;
+      console.error('점프스케어 이미지 로딩 실패:',error);
+      scareMessage.textContent='귀신 이미지를 불러오지 못했습니다.';
+      $('status').textContent=scareMessage.textContent;
+    }
+    scareStartedAt=performance.now();
+    scareTimer=setTimeout(()=>{
+      endScare();
+      if(scareFinishAfter){scareFinishAfter=false;finish();}
+    },2500);
+  })();
+  return true;
 }
 function endScare(){
   if(!scareActive)return;
-  scareActive=false;scareElapsed=0;scareShade.material.opacity=0;scareFace.visible=false;scareFace.position.set(0,-.02,-4.5);scareFace.scale.setScalar(1);
+  scareGeneration++;
+  clearTimeout(scareTimer);scareTimer=null;scareScreen.hidden=true;
+  scareActive=false;scarePhase='COMPLETED';scareElapsed=0;scareShade.material.opacity=0;
+  scareImage.hidden=true;scareImage.removeAttribute('src');scareMessage.textContent='';
   scareLights.forEach(({light,intensity,glow})=>{light.intensity=intensity;if(glow!==undefined)light.userData.diffuser.emissiveIntensity=glow;});
   scareLights=[];
   camera.position.copy(scareCameraPosition);camera.quaternion.copy(scareCameraQuaternion);
@@ -480,13 +499,9 @@ function endScare(){
 }
 function updateScare(dt){
   if(!scareActive)return;
-  scareElapsed+=dt;const progress=Math.min(scareElapsed/1.42,1);
+  scareElapsed=(performance.now()-scareStartedAt)/1000;const progress=Math.min(scareElapsed/2.5,1);
   const blackout=progress<.13?progress/.13:progress<.7?1:1-(progress-.7)/.3;
   scareShade.material.opacity=.88*THREE.MathUtils.clamp(blackout,0,1);
-  const approach=THREE.MathUtils.clamp((progress-.1)/.42,0,1),ease=1-Math.pow(1-approach,3);
-  const retreat=THREE.MathUtils.clamp((progress-.66)/.34,0,1),fade=1-Math.pow(retreat,2);
-  scareFace.position.z=THREE.MathUtils.lerp(-4.5,-1.48,ease);
-  scareFace.scale.setScalar(.02+1.24*ease*fade);
   const shake=1-THREE.MathUtils.clamp(scareElapsed/1.08,0,1);
   camera.position.copy(scareCameraPosition);
   camera.position.x+=Math.sin(scareElapsed*47)*.032*shake;
@@ -495,26 +510,41 @@ function updateScare(dt){
   camera.rotation.z+=Math.sin(scareElapsed*39)*.008*shake;
   const lightLevel=1-blackout*.9;
   scareLights.forEach(({light,intensity,glow})=>{light.intensity=light.userData.baseIntensity!==undefined?light.userData.baseIntensity*lightLevel:intensity*lightLevel;if(glow!==undefined)light.userData.diffuser.emissiveIntensity=light.userData.baseGlow*lightLevel;});
-  if(progress>=1)endScare();
-  if(progress>=1&&scareFinishAfter){scareFinishAfter=false;finish();}
 }
-function finish(){endScare();state.over=true;state.active=false;customerPhase='idle';updatePhaseLabel('complete');for(const actor of characterActors)actor.root.visible=false;shadow.visible=false;$('visitor').textContent='근무 종료';$('dialog').textContent=`판별 ${state.correct}/${state.total} · 최종 매출 ₩${state.money.toLocaleString()}`;$('clues').textContent=state.mental<=0?'정신력이 소진되었습니다.':'새벽까지 근무를 마쳤습니다.';$('hint').textContent='RESTART SHIFT를 눌러 다시 시작하세요.';$('status').textContent='근무가 종료되었습니다.';updateActionControls();}
-function action(which){
-  if(state.over||!state.started||scareActive)return;
-  if(which===2){state.cctv=!state.cctv;$('cctv-overlay').classList.toggle('visible',state.cctv);$('status').textContent=state.cctv?(state.ghost?'CCTV에 손님의 모습이 기록되지 않았습니다.':'CCTV 영상에 손님이 확인됩니다.'):'CCTV 화면을 닫았습니다.';return;}
-  if(which===3){state.torch=!state.torch;$('status').textContent=state.torch?(state.ghost?'손님 뒤쪽에서 설명할 수 없는 반사가 보입니다.':'특별한 이상은 보이지 않습니다.'):'손전등을 껐습니다.';return;}
-  if(!state.active||customerPhase!=='waiting')return;
-  const correct=(which===1)===state.ghost;state.total++;
-  if(correct){state.correct++;if(which===0)state.money+=5500;$('status').textContent='✓ 올바른 판단!';}
-  else{if(which===0){state.mental-=2;startScare();}else state.money=Math.max(0,state.money-3000);$('status').textContent=which===0?'✕ 귀신에게 계산했어요! 멘탈 -2':'✕ 사람을 퇴치했어요! 매출 -₩3,000';}
-  state.active=false;activeActor.item.visible=false;update();
+function finish(){endScare();state.over=true;state.active=false;customerPhase='idle';updatePhaseLabel('complete');for(const actor of characterActors)actor.root.visible=false;shadow.visible=false;$('visitor').textContent='근무 종료';$('dialog').textContent=`판별 ${state.correct}/${state.total} · 점수 ${state.points.toLocaleString()} · 매출 ₩${state.money.toLocaleString()}`;$('decision-time').textContent='';$('status').textContent=state.mental<=0?'정신력이 소진되었습니다.':'근무가 종료되었습니다.';updateActionControls();}
+function leaveCustomer(){
+  state.active=false;activeActor.item.visible=false;$('decision-time').textContent='';update();
   if(state.mental<=0){if(scareActive)scareFinishAfter=true;else finish();return;}
   const {customerX}=person.userData.routePoints;
   setRoute('leaving',[[customerX,-4.1],[0,-8.8],[0,-11.35]]);triggerDoor(7500);
-  $('hint').textContent='손님이 퇴장하고 있습니다.';
+}
+function resolveDecision(decision){
+  if(!state.active||customerPhase!=='waiting'||scareActive||state.over)return;
+  const result=gradeDecision(state.ghost,decision,state.round,phaseElapsed);
+  state.total++;if(result.correct)state.correct++;
+  state.money=Math.max(0,state.money+result.money);state.points+=result.points;state.mental-=result.mental;
+  if(!result.correct)triggerJumpscare();
+  if(decision==='timeout')$('status').textContent=`시간 초과 · 라운드 실패${result.mental?` · 멘탈 -${result.mental}`:''}`;
+  else if(result.correct)$('status').textContent=result.points?`✓ 올바른 판단 · +${result.points}점`:'✓ 정상 계산 완료';
+  else $('status').textContent=result.scare?`✕ 오판 · 멘탈 -${result.mental}`:`✕ 잘못된 퇴치 · 매출 -₩${(-result.money).toLocaleString()} · 멘탈 -${result.mental}`;
+  leaveCustomer();
+}
+function action(which){
+  if(state.over||!state.started||scareActive||gamePaused)return;
+  if(which!==0&&which!==1)return;
+  if(!state.active||customerPhase!=='waiting')return;
+  resolveDecision(which===0?'pay':'ban');
 }
 function updateCustomer(dt,time){
-  if(customerPhase==='browsing'){
+  if(customerPhase==='waiting'){
+    phaseElapsed+=dt;
+    const difficulty=difficultyForRound(state.round),remaining=Math.max(0,Math.ceil(difficulty.deadline-phaseElapsed));
+    $('decision-time').textContent=`판단 제한 시간 ${remaining}초`;
+    if(phaseElapsed>=difficulty.deadline){
+      resolveDecision('timeout');
+      return;
+    }
+  }else if(customerPhase==='browsing'){
     phaseElapsed+=dt;
     if(phaseElapsed>=.55)activeActor.item.visible=true;
     if(phaseElapsed>=browseDuration){
@@ -534,17 +564,17 @@ function updateCustomer(dt,time){
     if(routeIndex>=route.length){
       if(customerPhase==='entering'){setRoute('browsing',[]);}
       else if(customerPhase==='approaching'){
-        customerPhase='waiting';state.active=true;person.rotation.y=0;
+        customerPhase='waiting';phaseElapsed=0;state.active=true;person.rotation.y=0;
         updatePhaseLabel();
         updateActionControls();
-        $('hint').textContent='손님이 계산대에서 기다립니다. 단서를 확인하고 계산 또는 퇴치를 선택하세요.';
       }else{
         person.visible=false;shadow.visible=false;customerPhase='idle';next();return;
       }
     }
   }
   const walking=['entering','approaching','leaving'].includes(customerPhase);
-  const gait=walking?Math.sin(time*.009):0;
+  const unnaturalPause=state.ghost&&ghostBehavior===1&&walking&&Math.sin(time*.001+ghostMotionOffset)>.94;
+  const gait=walking&&!unnaturalPause?Math.sin(time*.009):0;
   if(walking&&Math.sign(gait)!==Math.sign(previousGait)&&Math.abs(gait)>.8)playFootstep();
   previousGait=gait;
   activeActor.limbs.legs.forEach((leg,i)=>{leg.rotation.x=walking?gait*(i===0?1:-1)*.62:Math.sin(time*.002+i)*.025;});
@@ -557,39 +587,60 @@ function updateCustomer(dt,time){
     forearm.rotation.x=customerPhase==='browsing'&&i===1?-Math.min(1,phaseElapsed/.65)*1.05:0;
   });
   activeActor.torso.position.y=1.2+(walking?Math.abs(gait)*.018:Math.sin(time*.002)*.008);
-  activeActor.head.rotation.x=state.ghost&&customerPhase==='waiting'&&Math.sin(time*.00043)> .87?-.34:Math.sin(time*.0007)*.025;
-  activeActor.head.rotation.z=state.ghost&&customerPhase==='waiting'?.035+Math.sin(time*.0005)*.045:Math.sin(time*.0008)*.012;
+  activeActor.head.rotation.x=state.ghost&&ghostBehavior===0&&customerPhase==='waiting'&&Math.sin(time*.00043+ghostMotionOffset)>.87?-.34:Math.sin(time*.0007)*.025;
+  activeActor.head.rotation.z=state.ghost&&ghostBehavior===2&&customerPhase==='waiting'?.035+Math.sin(time*.0005+ghostMotionOffset)*.045:Math.sin(time*.0008)*.012;
   shadow.position.x=person.position.x;shadow.position.z=person.position.z;
-  shadow.visible=person.visible&&!state.ghost;
+  shadow.visible=person.visible&&!(state.ghost&&ghostBehavior===2&&customerPhase==='waiting'&&Math.sin(time*.0007+ghostMotionOffset)>.94);
 }
-$('pay').onclick=()=>action(0);$('ban').onclick=()=>action(1);$('cctv').onclick=()=>action(2);$('torch').onclick=()=>action(3);
+$('pay').onclick=()=>action(0);$('ban').onclick=()=>action(1);
 $('start-game').onclick=startGame;
 $('audio-toggle').onclick=()=>{if(audioEnabled)stopAmbience();else startAmbience()};
-$('restart').onclick=()=>{endScare();scareFinishAfter=false;state={money:0,mental:5,correct:0,total:0,remaining:480,active:false,ghost:false,selection:0,cctv:false,torch:false,over:false,started:true};$('start-screen').classList.add('hidden');next()};
-const commands=['계산 / 확인','퇴치 / 취소','CCTV','손전등'];const mapping={buttons:[0,1,2,3],keys:['KeyZ','KeyX','KeyC','KeyV']};let capture=-1,previousButtons=[];
+$('restart').onclick=()=>{if(scareActive||!customerReady)return;endScare();scareFinishAfter=false;gamePaused=false;pauseScreen.hidden=true;customerBag=[];gameEpoch++;state={money:0,points:0,round:0,mental:5,correct:0,total:0,remaining:480,active:false,ghost:false,selection:0,over:false,started:true};$('start-screen').classList.add('hidden');next()};
+const commands=['선택 / 계산','취소 / 퇴치'];const mapping={buttons:[0,1],keys:['KeyZ','KeyX']};let capture=-1,previousButtons=[];
 function showMapping(){$('mapping').innerHTML=commands.map((v,i)=>`<button data-map="${i}">${v}: 버튼 ${mapping.buttons[i]+1} / ${mapping.keys[i]}</button>`).join('');document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{capture=Number(b.dataset.map);$('capture').textContent=`${commands[capture]}: 조이스틱 버튼 또는 키보드 키를 눌러주세요.`;});}
 $('config').onclick=()=>{$('overlay').classList.remove('hidden');showMapping()};$('close').onclick=()=>{$('overlay').classList.add('hidden');capture=-1};
-let axisLock=false,prevHat=0;
-function choose(n){state.selection=Math.max(0,Math.min(3,n));update()}
-function press(n){if(capture>=0){mapping.buttons[capture]=n;capture=-1;showMapping();$('capture').textContent='버튼 지정 완료';return;}const command=mapping.buttons.indexOf(n);if(command>=0)action(command);}
-window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();if(capture>=0){mapping.keys[capture]=e.code;capture=-1;showMapping();$('capture').textContent='키 지정 완료';return;}if(e.repeat)return;if(!state.started&&(e.code==='Enter'||e.code==='Space')){startGame();return;}if(['ArrowLeft','KeyA'].includes(e.code))choose(state.selection-1);else if(['ArrowRight','KeyD'].includes(e.code))choose(state.selection+1);else if(['ArrowUp','KeyW'].includes(e.code))action(2);else if(['ArrowDown','KeyS'].includes(e.code))action(3);else if(e.code==='Enter'||e.code==='Space')action(state.selection);else {const command=mapping.keys.indexOf(e.code);if(command>=0)action(command)}});
-function gamepad(){
+let axisLock=false;
+function choose(n){state.selection=Math.max(0,Math.min(1,n));update()}
+function togglePause(){if(!state.started||state.over||scareActive)return;gamePaused=!gamePaused;pauseScreen.hidden=!gamePaused;}
+function press(n){
+  if(scareActive)return;
+  if(capture>=0){if([2,4,5,9].includes(n)||mapping.buttons.some((button,i)=>i!==capture&&button===n)){$('capture').textContent='선택 실행·이동·일시정지용 또는 이미 지정된 버튼입니다. 다른 버튼을 눌러주세요.';return;}mapping.buttons[capture]=n;capture=-1;showMapping();$('capture').textContent='버튼 지정 완료';return;}
+  if(n===9){togglePause();return;}
+  if(gamePaused||scareActive)return;
+  if(n===2){action(state.selection);return;}
+  if(n===4||n===5){choose(state.selection+(n===4?-1:1));return;}
+  const command=mapping.buttons.indexOf(n);
+  if(command===0)action(state.selection);
+  else if(command===1){if(!$('overlay').classList.contains('hidden'))$('close').click();else $('status').textContent='취소했습니다.';}
+  else if(command>=0)action(command);
+}
+window.addEventListener('keydown',e=>{if(scareActive)return;if(e.code==='Escape'){togglePause();return;}if(gamePaused)return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();if(capture>=0){mapping.keys[capture]=e.code;capture=-1;showMapping();$('capture').textContent='키 지정 완료';return;}if(['KeyI','KeyJ','KeyK','KeyL'].includes(e.code)&&!mapping.keys.includes(e.code)){viewControls.lookBy(e.code==='KeyJ'?-.08:e.code==='KeyL'?.08:0,e.code==='KeyI'?-.08:e.code==='KeyK'?.08:0);return;}if(e.repeat)return;if(!state.started&&(e.code==='Enter'||e.code==='Space')){startGame();return;}if(['ArrowLeft','KeyA'].includes(e.code))choose(state.selection-1);else if(['ArrowRight','KeyD'].includes(e.code))choose(state.selection+1);else if(e.code==='Enter'||e.code==='Space')action(state.selection);else {const command=mapping.keys.indexOf(e.code);if(command>=0)action(command)}});
+function gamepad(dt){
   const pads=navigator.getGamepads?.()||[];const pad=[...pads].find(Boolean);$('padstatus').textContent=pad?`GAMEPAD · ${pad.id.slice(0,40)}`:'GAMEPAD · 연결 대기 / 키보드 사용 가능';
   if(!pad){previousButtons=[];return;}
   const pressed=pad.buttons.map(button=>button.pressed);
+  if(!$('overlay').classList.contains('hidden')&&capture<0)$('capture').textContent=`입력 테스트 · 버튼: ${pressed.map((value,i)=>value?i+1:null).filter(Boolean).join(', ')||'없음'} · 축: ${pad.axes.slice(0,4).map(value=>value.toFixed(2)).join(', ')}`;
   if(!state.started&&pressed.some((value,i)=>value&&!previousButtons[i])){previousButtons=pressed;startGame();return;}
   pad.buttons.forEach((button,i)=>{if(button.pressed&&!previousButtons[i])press(i)});previousButtons=pressed;
-  let horizontal=pad.axes[0]||0,vertical=pad.axes[1]||0;
-  if(pad.buttons[14]?.pressed)horizontal=-1;if(pad.buttons[15]?.pressed)horizontal=1;if(pad.buttons[12]?.pressed)vertical=-1;if(pad.buttons[13]?.pressed)vertical=1;
+  if(gamePaused||scareActive)return;
+  let horizontal=pad.axes[0]||0;
+  if(pad.buttons[14]?.pressed)horizontal=-1;if(pad.buttons[15]?.pressed)horizontal=1;
   const direction=Math.abs(horizontal)>.5?(horizontal>0?1:-1):0;
   if(direction&&!axisLock){choose(state.selection+direction);axisLock=true;}if(!direction)axisLock=false;
-  const hat=vertical<-.5?-1:vertical>.5?1:0;if(hat&&hat!==prevHat)action(hat<0?2:3);prevHat=hat;
+  viewControls.lookBy((Math.abs(pad.axes[2]||0)>.2?pad.axes[2]:0)*dt*1.6,(Math.abs(pad.axes[3]||0)>.2?pad.axes[3]:0)*dt*1.6);
 }
-let last=performance.now(),acc=0,nextFlickerAt=14500,flickerUntil=0,flickerIndex=2,lastCctvGlitch=0;
+let last=performance.now(),acc=0,nextFlickerAt=14500,flickerUntil=0,flickerIndex=2;
+const arSystem=createArSystem({scene,camera,enabled:false,getState:()=>state,getPerson:()=>person,getRound:()=>state.round,getPhase:()=>customerPhase,isScare:()=>scareActive,
+  isWorldReady:()=>collisionWorldReady,
+  getNpcPath:()=>{const {browseX,customerX}=person.userData.routePoints;return [[0,-11.35],[0,-9.2],[browseX,-7.45],[browseX,-4.2],[customerX,1.05],[customerX,-4.1],[0,-8.8],[0,-11.35]].map(([x,z])=>new THREE.Vector3(x,0,z));}});
+const viewControls=createViewControls(camera,renderer.domElement,()=>state.started&&!state.over&&!scareActive&&!gamePaused&&$('overlay').classList.contains('hidden'));
+const remoteHost=createRemoteHost({container:$('setup'),renderer,getState:()=>({cctv:true,cam:1,remaining:state.remaining,round:state.round,points:state.points,decision:customerPhase==='waiting'?Math.max(0,Math.ceil(difficultyForRound(state.round).deadline-phaseElapsed)):null,playing:state.started&&!state.over&&!gamePaused&&!scareActive&&$('overlay').classList.contains('hidden'),visitor:{epoch:gameEpoch,round:state.round,kind:state.ghost?'ghost':'person',present:state.started&&!state.over&&!['idle','leaving'].includes(customerPhase)}})});
 function frame(time){
-  requestAnimationFrame(frame);const dt=Math.min((time-last)/1000,.1);last=time;acc+=dt;
-  while(acc>=1){acc-=1;if(state.started&&!state.over){state.remaining--;if(state.remaining<=0)finish();update();}}
-  gamepad();updateCustomer(dt,time);
+  requestAnimationFrame(frame);const dt=Math.min((time-last)/1000,.1);last=time;gamepad(dt);
+  if(scareActive){updateScare(dt);renderer.render(scene,camera);return;}
+  if(gamePaused)return;acc+=dt;
+  while(acc>=1){acc-=1;if(state.started&&!state.over){state.remaining--;if(state.remaining<=0){state.remaining=0;scareFinishAfter=true;if(!triggerJumpscare()){scareFinishAfter=false;finish();}update();return;}update();}}
+  updateCustomer(dt,time);
   const doorOffset=time<doorOpenUntil?1.32:.67;doorLeft.position.x=THREE.MathUtils.damp(doorLeft.position.x,-doorOffset,8,dt);doorRight.position.x=THREE.MathUtils.damp(doorRight.position.x,doorOffset,8,dt);
   if(state.started&&time>nextFlickerAt){
     const litFixtures=ceilingFixtures.map((light,index)=>light.userData.baseIntensity>.5?index:-1).filter(index=>index>=0);
@@ -602,9 +653,12 @@ function frame(time){
     light.intensity=THREE.MathUtils.damp(light.intensity,base,18,dt);
     light.userData.diffuser.emissiveIntensity=THREE.MathUtils.damp(light.userData.diffuser.emissiveIntensity,flickering?.045:light.userData.baseGlow,18,dt);
   });
-  lamp.intensity=(state.torch?19:10)*(time<flickerUntil?.9:1);
+  lamp.intensity=10*(time<flickerUntil?.9:1);
+  arSystem.update(dt,time);
   updateScare(dt);
-  if(state.cctv){const elapsed=480-state.remaining;$('cctv-time').textContent=`00:${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;if(time-lastCctvGlitch>9200){$('cctv-overlay').classList.add('distort');setTimeout(()=>$('cctv-overlay').classList.remove('distort'),180);lastCctvGlitch=time;}}
+  if(remoteHost.shouldCapture(time)){
+    remoteHost.capture(time,arSystem.renderCctv);
+  }
   renderer.render(scene,camera);
 }
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});update();requestAnimationFrame(frame);
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();arSystem.resize(camera.aspect);renderer.setSize(innerWidth,innerHeight)});update();requestAnimationFrame(frame);

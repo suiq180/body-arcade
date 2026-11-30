@@ -15,6 +15,10 @@ export default defineConfig({
       },
     },
   },
+  // ghost-store가 게임 중에 불러오는 사람 인식(COCO-SSD) 패키지를 개발 서버에서 미리 묶어 둔다
+  optimizeDeps: {
+    include: ['@tensorflow/tfjs-core', '@tensorflow/tfjs-backend-cpu', '@tensorflow/tfjs-backend-webgl', '@tensorflow-models/coco-ssd'],
+  },
   server: {
     watch: {
       ignored: (file: string) => {
