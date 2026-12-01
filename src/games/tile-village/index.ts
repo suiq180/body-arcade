@@ -62,7 +62,7 @@ const game: GameModule<'camera-hand'> = {
         <div class="tv-toast" data-el="toast" hidden></div>
         <div class="tv-banner" data-el="banner" hidden></div>
         <div class="tv-overlay" data-el="overlay" hidden></div>
-        <div class="br-pause" data-el="pause" hidden><div><b>⏸ 손이 안 보여요</b><p>카메라 앞에 손을 보여 주면 이어서 해요.<br>들고 있던 타일은 그 자리에 멈춰 있어요.</p></div></div>
+        <div class="tv-handlost" data-el="pause" hidden>✋ 손이 안 보여요 · 손을 올리면 이어서 조작돼요</div>
         <div class="tv-cursor" data-el="cursor" hidden></div>
       </div>
       <p class="br-help muted">✋ 왼쪽 「이번 타일」 위로 → 🤏 집기 → 손목 돌려 회전 → 초록 칸 위에서 ✋ 펴서 놓기 → 🤏 깃발 고르기 · 화면 버튼도 🤏 집기로 눌러요</p>`;
@@ -656,20 +656,20 @@ const game: GameModule<'camera-hand'> = {
       last = now;
       updateHand(now);
 
+      // 손이 안 보여도 화면·시간은 멈추지 않는다 (손을 내리고 둘 곳을 생각할 수 있게, 2026-12-01 사용자 요청)
+      // → 왼쪽 위에 작은 안내만. 들고 있던 타일은 그 자리에 그대로.
       const humanWaiting = (phase === 'aim' || phase === 'flag') && isHuman();
-      const paused = humanWaiting && !hand.present;
-      pauseEl.hidden = !paused;
-      if (paused) handLostMs += dt;
+      const handLost = humanWaiting && !hand.present;
+      pauseEl.hidden = !handLost;
+      if (handLost) handLostMs += dt;
 
       switch (phase) {
         case 'turnIntro': if (now >= phaseUntil) beginPlay(now); break;
         case 'aim':
         case 'flag':
-          if (!paused) {
-            turnRemainMs -= dt;
-            if (turnRemainMs <= 0) timeoutTurn();
-            else if (turnRemainMs < 5000 && Math.floor((turnRemainMs + dt) / 1000) !== Math.floor(turnRemainMs / 1000)) sfx.tick();
-          }
+          turnRemainMs -= dt;
+          if (turnRemainMs <= 0) timeoutTurn();
+          else if (turnRemainMs < 5000 && Math.floor((turnRemainMs + dt) / 1000) !== Math.floor(turnRemainMs / 1000)) sfx.tick();
           break;
         case 'aiMove': stepAi(now); break;
         case 'resolve': if (now >= phaseUntil) nextTurn(); break;
