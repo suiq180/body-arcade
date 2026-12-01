@@ -1,6 +1,6 @@
 // 손으로 짓는 마을 — 땅 타일을 손으로 집어 돌려 놓는 땅따먹기 전략 게임 (docs/games/tile-village.md)
 // 입력: 카메라 손 추적 어댑터 (손 위치, open / pinch / fist, 손목 회전각)
-// 흐름: 대기실(인원·AI·모드) → [차례: 이번 타일 집기 → 돌리기 → 놓기 → 깃발 고르기 → 완성 점수] × 타일 수 → 마지막 점수 → 결과
+// 흐름: 대기실(인원·AI·모드) → (처음 한 번: 그림 규칙 카드 4장 → 연습 판 또는 바로 시작) → [차례: 이번 타일 집기 → 돌리기 → 놓기 → 깃발 고르기 → 완성 점수] × 타일 수 → 마지막 점수 → 결과
 // 판정은 rules.ts, 3D 그리기는 render3d.ts.
 
 import type * as THREE from 'three';
@@ -13,7 +13,8 @@ import { fitCanvas } from '../../shared/pose-draw';
 import { sfx } from '../../shared/sfx';
 import type { GameModule } from '../types';
 import { CONFIG, MODES, type ModeId } from './config';
-import { BoardView, anchorWorld } from './render3d';
+import { BoardView, anchorWorld, disposeSnapshots } from './render3d';
+import { renderPics, rulePages } from './rulebook';
 import {
   aiChoose, autoPlace, canPlace, cellRotations, createGame, drawTile, finalScoring, flagOptions, frontier, isOver,
   key, placeTile, putFlag, ranking, resolve, tilesLeft,
@@ -28,6 +29,13 @@ const HAND_ICON: Record<HandState, string> = { open: '✋', pinch: '🤏', fist:
 const AI_LEVEL_LABEL = ['쉬움', '보통'];
 const KIND_LABEL: Record<ScoreKind | 'pavilion', string> = { road: '🚶 길', river: '🌊 강', village: '🏘️ 마을', pavilion: '🏮 정자' };
 const MAX_PLAYERS = 4;
+
+/** 연습 판: 정해진 타일 3장으로 놓기 → 돌리기 → 깃발·완성을 따라 해 본다 */
+const TUT_STEPS = [
+  { tile: 'road-curve', x: 1, y: 0, rot0: 0, text: '<b>① 놓기</b> 왼쪽 「이번 타일」에 손을 가져가 🤏 집고, 반짝이는 칸 위에서 ✋ 손을 펴세요' },
+  { tile: 'road-straight', x: -1, y: 0, rot0: 0, text: '<b>② 돌리기</b> 이번엔 방향이 안 맞아요(빨강). 🤏 집은 채로 손목을 돌려 길이 이어지면(초록) ✋ 놓으세요' },
+  { tile: 'v-cap', x: 0, y: -1, rot0: 2, text: '<b>③ 깃발</b> 마을을 막는 타일이에요. 놓은 뒤 「🚩 🏘️ 마을」 버튼을 🤏 집어 깃발을 꽂으면 마을 완성!' },
+];
 
 interface TurnLog {
   turn: number; player: string; ai: boolean; tile: string; x: number; y: number; rot: number;
@@ -50,6 +58,7 @@ const game: GameModule<'camera-hand'> = {
         <div class="tv-flags" data-el="flagLayer"></div>
         <div class="tv-pops" data-el="pops"></div>
         <div class="tv-cam"><div class="tv-cam-slot" data-el="camSlot"></div><canvas data-el="camCanvas"></canvas></div>
+        <div class="tv-coach" data-el="coach" hidden></div>
         <div class="tv-toast" data-el="toast" hidden></div>
         <div class="tv-banner" data-el="banner" hidden></div>
         <div class="tv-overlay" data-el="overlay" hidden></div>
@@ -68,6 +77,7 @@ const game: GameModule<'camera-hand'> = {
     const flagLayer = $('[data-el="flagLayer"]');
     const pops = $('[data-el="pops"]');
     const trayLabel = $('[data-el="trayLabel"]');
+    const coach = $('[data-el="coach"]');
     const camCanvas = $<HTMLCanvasElement>('[data-el="camCanvas"]');
     const camCtx = camCanvas.getContext('2d')!;
     input.video.className = 'tv-cam-video';
@@ -101,6 +111,13 @@ const game: GameModule<'camera-hand'> = {
     let handLostMs = 0;
     const log: { mode?: ModeId; humans?: number; ais?: number; aiLevel?: string; turns: TurnLog[]; discarded: number; handLostMs: number } = { turns: [], discarded: 0, handLostMs: 0 };
     let turnLog: TurnLog | null = null;
+    let rulesShown = false;
+    let rulesPage = 0;
+    let rulesThen: 'start' | 'lobby' = 'start';
+    let rulePics: string[][] | null = null;
+    /** 연습 판 진행 (null이면 진짜 게임) */
+    let tut: { step: number } | null = null;
+    const tutStep = () => (tut ? TUT_STEPS[tut.step] : null);
 
     let hand: HandFrame = input.last;
     let hx = 0.5, hy = 0.5;
@@ -137,9 +154,9 @@ const game: GameModule<'camera-hand'> = {
       const info = $('[data-el="info"]');
       const turn = $('[data-el="turnInfo"]');
       if (!gs) { info.textContent = '손으로 짓는 마을'; turn.textContent = ''; return; }
-      info.textContent = `${MODES[modeId].label} · 남은 타일 ${tilesLeft(gs)}장`;
+      info.textContent = tut ? `🎓 연습 판 · ${tut.step + 1} / ${TUT_STEPS.length}` : `${MODES[modeId].label} · 남은 타일 ${tilesLeft(gs)}장`;
       if (phase === 'final' || phase === 'done') { turn.textContent = '게임 끝!'; return; }
-      const timer = (phase === 'aim' || phase === 'flag') && isHuman() ? ` · ⏱ ${Math.ceil(turnRemainMs / 1000)}초` : '';
+      const timer = (phase === 'aim' || phase === 'flag') && isHuman() && Number.isFinite(turnRemainMs) ? ` · ⏱ ${Math.ceil(turnRemainMs / 1000)}초` : '';
       turn.innerHTML = `<span style="color:${color(current)}">●</span> ${pname(current)}의 차례${timer}`;
     }
 
@@ -155,7 +172,33 @@ const game: GameModule<'camera-hand'> = {
         ${ais ? `<div class="tv-row"><span>AI 실력</span>${AI_LEVEL_LABEL.map((l, i) => `<button class="btn ${i === aiLevel ? 'primary' : 'ghost'}" data-act="lv-${i}">${l}</button>`).join('')}</div>` : ''}
         <div class="tv-row">${(Object.keys(MODES) as ModeId[]).map((m) => `<button class="btn ${m === modeId ? 'primary' : 'ghost'}" data-act="mode-${m}">${MODES[m].label}<small>${MODES[m].tiles}장 · 깃발 ${MODES[m].flags}개 · ${MODES[m].time}</small></button>`).join('')}</div>
         <p class="small">${total === 1 ? '혼자: 최고 점수에 도전해요.' : `모두 ${total}명 · 한 카메라 앞에서 차례로 해요${ais ? ' (AI는 자동으로 둬요)' : ''}`}</p>
+        <div class="tv-row"><button class="btn ghost" data-act="rules">📖 규칙 보기</button><button class="btn ghost" data-act="tut">🎓 연습 판 (1분)</button></div>
         <button class="btn primary big" data-act="go">▶ 게임 시작</button>
+      </div>`);
+    }
+
+    // ── 그림 규칙 카드 ───────────────────────
+    function showRules(page: number, then: 'start' | 'lobby' = rulesThen): void {
+      phase = 'lobby';
+      rulesShown = true;
+      rulesThen = then;
+      const pages = rulePages(COLORS, MODES[modeId].flags);
+      rulesPage = Math.max(0, Math.min(pages.length - 1, page));
+      rulePics ??= renderPics(pages);
+      const pg = pages[rulesPage];
+      const lastPage = rulesPage === pages.length - 1;
+      showOverlay(`<div class="tv-panel tv-rules">
+        <div class="tv-rules-top"><span>📖 규칙 ${rulesPage + 1} / ${pages.length}</span><button class="btn ghost" data-act="r-skip">${then === 'start' ? '건너뛰고 시작 ▶▶' : '닫기 ✕'}</button></div>
+        <h2>${pg.title}</h2>
+        <div class="tv-pics">${pg.pics.map((pic, i) => `<figure>${pic.mark ? `<span class="tv-mark">${pic.mark}</span>` : ''}<img src="${rulePics![rulesPage][i]}" alt=""><figcaption>${pic.caption}</figcaption></figure>`).join('')}</div>
+        <div class="tv-rules-body">${pg.body}</div>
+        <div class="tv-row tv-rules-nav">
+          <button class="btn ghost" data-act="r-prev" ${rulesPage === 0 ? 'disabled' : ''}>◀ 이전</button>
+          <span class="tv-dots">${pages.map((_, i) => `<i class="${i === rulesPage ? 'on' : ''}"></i>`).join('')}</span>
+          ${lastPage
+            ? `<button class="btn ghost" data-act="tut">🎓 연습 판 (1분)</button><button class="btn primary" data-act="${then === 'start' ? 'r-skip' : 'r-lobby'}">${then === 'start' ? '▶ 바로 시작' : '대기실로'}</button>`
+            : '<button class="btn primary" data-act="r-next">다음 ▶</button>'}
+        </div>
       </div>`);
     }
 
@@ -167,7 +210,14 @@ const game: GameModule<'camera-hand'> = {
       else if (act === 'a+') ais = Math.min(MAX_PLAYERS - humans, ais + 1);
       else if (act.startsWith('lv-')) aiLevel = Number(act.slice(3));
       else if (act.startsWith('mode-')) modeId = act.slice(5) as ModeId;
-      else if (act === 'go') { startGame(); return; }
+      else if (act === 'go') { if (rulesShown) startGame(); else showRules(0, 'start'); return; }
+      else if (act === 'rules') { showRules(0, 'lobby'); return; }
+      else if (act === 'r-prev') { showRules(rulesPage - 1); return; }
+      else if (act === 'r-next') { showRules(rulesPage + 1); return; }
+      else if (act === 'r-skip') { if (rulesThen === 'start') startGame(); else showLobby(); return; }
+      else if (act === 'r-lobby' || act === 'tut-lobby') { showLobby(); return; }
+      else if (act === 'tut') { startTutorial(); return; }
+      else if (act === 'tut-go') { startGame(); return; }
       else if (act.startsWith('flag-')) { chooseFlag(Number(act.slice(5))); return; }
       else if (act === 'noflag') { chooseFlag(-1); return; }
       else if (act === 'undo') { undoPlace(); return; }
@@ -183,6 +233,9 @@ const game: GameModule<'camera-hand'> = {
     // ── 게임 진행 ─────────────────────────────
     function startGame(): void {
       hideOverlay();
+      tut = null;
+      coach.hidden = true;
+      view.clearTiles();
       const list = [
         ...Array.from({ length: humans }, (_, i) => ({ name: `P${i + 1}`, ai: null as number | null })),
         ...Array.from({ length: ais }, (_, i) => ({ name: `로봇 ${['하나', '둘', '셋'][i]}`, ai: aiLevel })),
@@ -199,27 +252,67 @@ const game: GameModule<'camera-hand'> = {
       nextTurn();
     }
 
+    // ── 연습 판 ───────────────────────────────
+    function startTutorial(): void {
+      hideOverlay();
+      rulesShown = true;
+      view.clearTiles();
+      gs = createGame([{ name: '연습', ai: null }], TUT_STEPS.length, 1, rng);
+      gs.deck = TUT_STEPS.map((t) => t.tile);
+      tut = { step: -1 };
+      view.setColors([color(0)]);
+      for (const p of Object.values(gs.board)) view.addTile(p);
+      view.fit(gs.board);
+      view.snapCamera();
+      humanTurns = [0];
+      current = -1;
+      sfx.roundStart();
+      nextTurn();
+    }
+
+    function tutorialDone(): void {
+      phase = 'lobby';
+      tile = null;
+      view.setTray(null);
+      view.setHints([]);
+      coach.hidden = true;
+      const pts = gs?.players[0].score ?? 0;
+      showOverlay(`<div class="tv-panel">
+        <h2>🎉 연습 끝!</h2>
+        <p>타일을 집고, 돌리고, 놓고, 깃발을 꽂아 마을을 완성했어요${pts ? ` (+${pts}점)` : ''}.</p>
+        <p class="small">진짜 게임에서는 차례마다 ${CONFIG.turnTimeSec}초, 타일은 무작위로 나와요. 남의 마을에 끼어드는 것도 잊지 마세요!</p>
+        <div class="tv-row"><button class="btn ghost" data-act="tut-lobby">대기실로</button><button class="btn primary big" data-act="tut-go">▶ 진짜 게임 시작</button></div>
+      </div>`);
+    }
+
     function nextTurn(): void {
       if (!gs) return;
-      if (isOver(gs)) { finalPhase(); return; }
-      tile = drawTile(gs);
+      if (tut) {
+        if (tut.step + 1 >= TUT_STEPS.length) { tutorialDone(); return; }
+        tut.step++;
+      } else if (isOver(gs)) { finalPhase(); return; }
+      tile = tut ? gs.deck.shift() ?? null : drawTile(gs);
       log.discarded = gs.discarded;
       if (!tile) { finalPhase(); return; }
       current = (current + 1) % gs.players.length;
       turnNo++;
       holding = false;
-      heldRot = 0;
+      heldRot = tutStep()?.rot0 ?? 0;
       placedKey = null;
       undoState = null;
       failedDrops = 0;
       snapCell = null;
       view.setHeld(null);
       view.setGhost(null);
-      view.setTray(tile);
+      view.setTray(tile, heldRot);
       clearFlagButtons();
       phase = 'turnIntro';
       phaseUntil = performance.now() + CONFIG.turnIntroMs;
-      showBanner(`<b style="color:${color(current)}">${isHuman() ? '' : '🤖 '}${pname(current)}의 차례!</b><span>남은 타일 ${tilesLeft(gs)}장</span>`);
+      if (tut) {
+        showBanner(`<b>🎓 연습 ${tut.step + 1} / ${TUT_STEPS.length}</b>`);
+        coach.innerHTML = tutStep()!.text;
+        coach.hidden = false;
+      } else showBanner(`<b style="color:${color(current)}">${isHuman() ? '' : '🤖 '}${pname(current)}의 차례!</b><span>남은 타일 ${tilesLeft(gs)}장</span>`);
       sfx.question();
       renderPlayers();
     }
@@ -230,7 +323,7 @@ const game: GameModule<'camera-hand'> = {
       turnLog = { turn: turnNo, player: gs!.players[current].name, ai: !isHuman(), tile: tile!, x: 0, y: 0, rot: 0, thinkMs: 0, failedDrops: 0, flag: null, points: 0, timeout: false };
       if (isHuman()) {
         phase = 'aim';
-        turnRemainMs = CONFIG.turnTimeSec * 1000;
+        turnRemainMs = tut ? Infinity : CONFIG.turnTimeSec * 1000;
         humanTurns[current]++;
       } else {
         const mv = aiChoose(gs!, tile!, current, gs!.players[current].ai!, CONFIG, rng);
@@ -254,7 +347,7 @@ const game: GameModule<'camera-hand'> = {
       holding = false;
       view.setHeld(null);
       view.setGhost(null);
-      view.setTray(tile);
+      view.setTray(tile, heldRot);
       snapCell = null;
       if (msg) toast(msg);
     }
@@ -277,6 +370,14 @@ const game: GameModule<'camera-hand'> = {
     function release(): void {
       if (snapCell?.ok) {
         doPlace(snapCell.x, snapCell.y, heldRot);
+        if (tut && tut.step < TUT_STEPS.length - 1) {
+          // 연습 ①·②는 깃발 없이 다음으로
+          flagOpts = [];
+          phase = 'flag';
+          toast(tut.step === 0 ? '👍 잘했어요! 이제 돌려 볼까요?' : '👍 길이 이어졌어요!');
+          chooseFlag(-1);
+          return;
+        }
         enterFlag();
       } else if (snapCell) {
         failedDrops++;
@@ -284,7 +385,7 @@ const game: GameModule<'camera-hand'> = {
         const rots = cellRotations(gs!, tile!, snapCell.x, snapCell.y);
         dropBack(rots.length ? '이 칸은 방향이 안 맞아요 — 손목을 돌려 보세요 ↻' : '이 칸에는 이 타일이 안 맞아요');
       } else {
-        dropBack();
+        dropBack(tut ? '반짝이는 칸 위에서 손을 펴 보세요' : undefined);
       }
     }
 
@@ -293,6 +394,7 @@ const game: GameModule<'camera-hand'> = {
     function enterFlag(): void {
       phase = 'flag';
       flagOpts = flagOptions(gs!, placedKey!, current);
+      if (tut) flagOpts = flagOpts.filter((o) => o.terrain === 'village');
       renderFlagButtons();
     }
 
@@ -308,7 +410,7 @@ const game: GameModule<'camera-hand'> = {
         <div class="tv-flag-bar">
           <span>${left ? `깃발을 꽂을 곳을 🤏 집어 고르세요 (남은 깃발 ${left}개)` : '남은 깃발이 없어요'}</span>
           <button class="btn ghost" data-act="undo">↩ 다시 집기</button>
-          <button class="btn primary" data-act="noflag">${flagOpts.length && left ? '깃발 안 꽂기' : '다음으로'}</button>
+          ${tut && flagOpts.length ? '' : `<button class="btn primary" data-act="noflag">${flagOpts.length && left ? '깃발 안 꽂기' : '다음으로'}</button>`}
         </div>`;
     }
     function clearFlagButtons(): void { flagLayer.innerHTML = ''; hovered = null; }
@@ -481,7 +583,9 @@ const game: GameModule<'camera-hand'> = {
           const near = Math.hypot(ground.x - gx, ground.z - gy) < CONFIG.hoverSnapRadius;
           const free = !gs.board[key(gx, gy)] && frontier(gs).some((c) => c.x === gx && c.y === gy);
           if (near && free) {
-            snapCell = { x: gx, y: gy, ok: canPlace(gs, tile, gx, gy, heldRot) };
+            const st = tutStep();
+            const onTarget = !st || (st.x === gx && st.y === gy);
+            snapCell = { x: gx, y: gy, ok: onTarget && canPlace(gs, tile, gx, gy, heldRot) };
             pos = ground.clone().set(gx, 0.28, gy);
           }
         }
@@ -492,6 +596,8 @@ const game: GameModule<'camera-hand'> = {
 
     function updateHints(): void {
       if (!gs || !tile || phase !== 'aim' || !isHuman()) { view.setHints([]); return; }
+      const st = tutStep();
+      if (st) { view.setHints([{ x: st.x, y: st.y }]); return; }
       const show = holding || humanTurns[current] <= CONFIG.hintTurns;
       view.setHints(show ? frontier(gs).filter((c) => cellRotations(gs!, tile!, c.x, c.y).length) : []);
     }
@@ -586,7 +692,7 @@ const game: GameModule<'camera-hand'> = {
     (window as unknown as { __tileVillage?: unknown }).__tileVillage = {
       get gs() { return gs; }, get phase() { return phase; }, get current() { return current; }, get tile() { return tile; },
       get heldRot() { return heldRot; }, get holding() { return holding; }, get snapCell() { return snapCell; }, get log() { return log; },
-      onAct, view, CONFIG,
+      onAct, view, CONFIG, get tut() { return tut; },
     };
     view.resize(stage.clientWidth, stage.clientHeight);
     view.fit({ '0,0': { x: 0, y: 0 } as never });
@@ -603,6 +709,7 @@ const game: GameModule<'camera-hand'> = {
         offState();
         offDebug();
         view.dispose();
+        disposeSnapshots();
         delete (window as unknown as { __tileVillage?: unknown }).__tileVillage;
         container.innerHTML = '';
       },

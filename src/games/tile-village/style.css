@@ -46,7 +46,38 @@
 .tv-cursor { position: absolute; left: 0; top: 0; font-size: 44px; margin: -26px 0 0 -22px; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); z-index: 5; }
 .tv-cursor.ai { font-size: 36px; }
 
+/* 규칙 카드 */
+.tv-rules { width: min(760px, 100%); gap: 10px; text-align: left; }
+.tv-rules h2 { text-align: center; }
+.tv-rules-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--muted); font-size: 14px; }
+.tv-pics { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.tv-pics figure { position: relative; margin: 0; background: #1d2b33; border-radius: 12px; padding: 6px 6px 8px; text-align: center; flex: 1 1 0; max-width: 340px; min-width: 0; }
+.tv-pics img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.tv-pics figcaption { color: #fff; font-weight: 700; font-size: 14px; margin-top: 4px; }
+.tv-mark { position: absolute; top: 6px; left: 10px; font-size: 28px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.tv-rules-body p { margin: 4px 0; }
+.tv-steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.tv-steps li { background: var(--bg); border-radius: 10px; padding: 8px 12px; }
+.tv-steps b { display: inline-block; min-width: 88px; }
+.tv-score { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tv-score td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.tv-score td:first-child { white-space: nowrap; font-weight: 700; }
+.tv-score td:last-child { text-align: right; white-space: nowrap; }
+.tv-ok { color: #2b8a3e; font-weight: 800; }
+.tv-bad { color: #e03131; font-weight: 800; }
+.tv-rules-nav { justify-content: space-between; }
+.tv-dots { display: flex; gap: 6px; }
+.tv-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.tv-dots i.on { background: var(--accent); }
+
+/* 연습 판 안내 */
+.tv-coach:not([hidden]) ~ .tv-toast { top: auto; bottom: 18px; }
+.tv-coach { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(640px, 62%); background: #fff; color: #212529; border-radius: 14px; padding: 10px 16px; font-size: 16px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); border-left: 6px solid #fcc419; z-index: 3; pointer-events: none; }
+.tv-coach b { margin-right: 6px; }
+
 @container (max-width: 760px) {
+  .tv-coach { font-size: 12px; padding: 6px 10px; width: 70%; }
+  .tv-pics figcaption { font-size: 12px; }
   .tv-player { font-size: 12px; padding: 4px 8px; }
   .tv-meta { font-size: 11px; }
   .tv-flag-bar .btn.ghost { color: #212529; background: #fff; }

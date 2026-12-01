@@ -229,6 +229,7 @@ export class BoardView {
   private heldRotShown = 0;
   private tray: THREE.Group | null = null;
   private trayType = '';
+  private trayRot = 0;
   private readonly ghost: THREE.Group;
   private readonly ghostLine: THREE.LineLoop;
   private readonly ghostFill: THREE.Mesh;
@@ -310,6 +311,12 @@ export class BoardView {
     group.userData.drop = 0.6; // 내려앉는 연출
   }
 
+  /** 지도 비우기 (연습 판 → 진짜 게임) */
+  clearTiles(): void {
+    for (const k of [...this.tiles.keys()]) this.removeTile(k);
+    this.flashes.clear();
+  }
+
   removeTile(k: string): void {
     const t = this.tiles.get(k);
     if (!t) return;
@@ -366,7 +373,9 @@ export class BoardView {
 
   // ── 들고 있는 타일 / 이번 타일 ─────────────
 
-  setTray(type: string | null): void {
+  /** 「이번 타일」 (rot: 지금 돌아가 있는 방향 — 놓기에 실패해 돌아와도 방향이 그대로 보이게) */
+  setTray(type: string | null, rot = 0): void {
+    this.trayRot = rot;
     if (type === this.trayType) return;
     if (this.tray) this.scene.remove(this.tray);
     this.tray = null;
@@ -475,7 +484,7 @@ export class BoardView {
     if (this.tray) {
       this.tray.position.copy(this.trayWorld());
       this.tray.position.y += Math.sin(now / 500) * 0.04;
-      this.tray.rotation.y = Math.sin(now / 1400) * 0.25;
+      this.tray.rotation.y = -this.trayRot * Math.PI / 2 + Math.sin(now / 1400) * 0.25;
       // 카메라가 가깝든 멀든 화면에서 같은 크기로 보이게
       this.tray.scale.setScalar(this.camera.position.distanceTo(this.tray.position) * TRAY_SCALE);
     }
@@ -506,4 +515,58 @@ export class BoardView {
     this.renderer.domElement.remove();
     this.scene.clear();
   }
+}
+
+// ── 규칙 카드용 그림 (작은 3D 장면을 한 번 그려 이미지로) ─────────
+
+export interface SnapTile { type: string; x: number; y: number; rot: number }
+export interface SnapFlag { x: number; y: number; type: string; rot: number; seg: number | 'pavilion'; color: string }
+
+let snapRenderer: THREE.WebGLRenderer | null = null;
+
+/** 타일 몇 장 + 깃발을 비스듬히 내려다본 그림 (data URL) */
+export function snapshotTiles(tiles: SnapTile[], flags: SnapFlag[] = [], w = 420, h = 240): string {
+  if (!snapRenderer) {
+    snapRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    snapRenderer.setPixelRatio(2);
+    snapRenderer.shadowMap.enabled = true;
+  }
+  const r = snapRenderer;
+  r.setSize(w, h, false);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xf1f8ff, 0x3b4b3f, 1.2));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2);
+  sun.position.set(-3, 8, 4);
+  sun.castShadow = true;
+  scene.add(sun);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const t of tiles) {
+    const { group } = buildTile(t.type);
+    group.position.set(t.x, 0, t.y);
+    group.rotation.y = -t.rot * Math.PI / 2;
+    scene.add(group);
+    minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minY = Math.min(minY, t.y); maxY = Math.max(maxY, t.y);
+  }
+  for (const f of flags) {
+    const m = flagModel(f.color);
+    m.position.copy(anchorWorld(f, f.seg));
+    m.position.y = BASE_H + 0.06;
+    scene.add(m);
+  }
+  const cx = (minX + maxX) / 2, cz = (minY + maxY) / 2;
+  const span = Math.max(maxX - minX + 1, (maxY - minY + 1) * 1.3);
+  const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50);
+  const dist = span * 1.35 + 0.7;
+  const tilt = 52 * Math.PI / 180;
+  cam.position.set(cx, Math.sin(tilt) * dist, cz + Math.cos(tilt) * dist);
+  cam.lookAt(cx, 0, cz);
+  r.render(scene, cam);
+  const url = r.domElement.toDataURL('image/png');
+  scene.clear();
+  return url;
+}
+
+export function disposeSnapshots(): void {
+  snapRenderer?.dispose();
+  snapRenderer = null;
 }
