@@ -13,7 +13,7 @@
 .dm-combo i.on { background: #fcc419; box-shadow: 0 0 6px #fcc419; }
 .dm-ready { font-size: 12px; color: #e8590c; animation: dm-blink .5s infinite alternate; }
 @keyframes dm-blink { from { opacity: .4; } to { opacity: 1; } }
-.dm-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 300px); margin: 0 auto; border-radius: 14px; overflow: hidden; background: #1b1e24; }
+.dm-stage { position: relative; width: min(100%, calc((100vh - 300px) * 16 / 9)); aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #1b1e24; }
 .dm-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 .dm-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(255,255,255,.92); color: #212529; padding: 6px 16px; border-radius: 99px; font-size: 16px; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; z-index: 1; }
 .dm-toast { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); background: rgba(13,15,18,.85); color: #fff; padding: 8px 18px; border-radius: 99px; font-weight: 800; font-size: 18px; white-space: nowrap; z-index: 1; }

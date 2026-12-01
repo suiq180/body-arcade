@@ -101,5 +101,5 @@ root.addEventListener('click', (e) => {
 window.addEventListener('hashchange', route);
 route();
 
-// 부스 대기화면: ?booth 로 열었을 때만 (src/shared/attract.ts)
-if (isBoothMode()) mountAttract();
+// 홍보 영상 대기화면 (src/shared/attract.ts): 허브 구석 버튼은 항상, 자동 재생·자동 복귀는 ?booth 일 때만
+mountAttract({ booth: isBoothMode() });

@@ -309,11 +309,13 @@ a.gcard:hover .gplay { opacity: 1; }
 
 /* ── 몸이 말을 안 들어! 게임 화면 ───────────────── */
 .game-wrap { padding-top: 16px; padding-bottom: 32px; position: relative; }
+/* 게임 화면은 허브(1280px)보다 넓게 — 큰 화면·전체화면에서 화면 높이에 맞춰 커진다 (16:9 유지) */
+.game-wrap.container { max-width: 2400px; }
 .br-hud { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-weight: 700; flex-wrap: wrap; }
 .br-progress { color: var(--muted); font-size: 14px; }
 .br-rule { background: var(--accent-soft); color: var(--accent); padding: 4px 12px; border-radius: 99px; font-size: 14px; }
 .br-scores { font-size: 18px; }
-.br-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 150px); width: 100%; margin: 0 auto; background: #0d0f12; border-radius: 14px; overflow: hidden; }
+.br-stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - var(--stage-reserve, 150px)) * 16 / 9)); margin: 0 auto; background: #0d0f12; border-radius: 14px; overflow: hidden; }
 .br-stage.shake { animation: shake .5s; }
 .br-stage { container-type: inline-size; }
 /* 좁은 화면: 인식 상태 인형을 글자만 남겨 작게 (색 버튼을 가리지 않게) */
@@ -409,7 +411,7 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 .modal-box .btn { min-width: 120px; }
 
 /* ── 눈치껏 쌓아라 게임 화면 ───────────────── */
-.ss-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 150px); width: 100%; margin: 0 auto; background: #2b2f4a; border-radius: 14px; overflow: hidden; container-type: inline-size; }
+.ss-stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - var(--stage-reserve, 150px)) * 16 / 9)); margin: 0 auto; background: #2b2f4a; border-radius: 14px; overflow: hidden; container-type: inline-size; }
 .ss-stage.shake { animation: shake .5s; }
 .ss-stage.danger { box-shadow: inset 0 0 0 6px #ff6b6b, inset 0 0 60px rgba(255, 60, 60, .5); }
 .ss-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -474,7 +476,7 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 @media (max-width: 760px) { .rs-grid { grid-template-columns: 1fr; } }
 
 /* ── 땡! 과일벨 게임 화면 ───────────────── */
-.fb-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 150px); width: 100%; margin: 0 auto; background: radial-gradient(circle at 50% 45%, #4a2c1a, #24150c); border-radius: 14px; overflow: hidden; container-type: inline-size; }
+.fb-stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - var(--stage-reserve, 150px)) * 16 / 9)); margin: 0 auto; background: radial-gradient(circle at 50% 45%, #4a2c1a, #24150c); border-radius: 14px; overflow: hidden; container-type: inline-size; }
 .fb-stage.flash::after { content: ''; position: absolute; inset: 0; background: var(--flash); opacity: 0; animation: fbflash .45s; pointer-events: none; }
 @keyframes fbflash { 0% { opacity: .45; } 100% { opacity: 0; } }
 .fb-progress { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: rgba(255,255,255,.12); }
@@ -506,7 +508,7 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 @container (max-width: 760px) { .fb-name { font-size: 11px; padding: 2px 6px; } .fb-table { width: 70%; } }
 
 /* ── 박자 붕어빵 게임 화면 ───────────────── */
-.bb-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 150px); width: 100%; margin: 0 auto; background: linear-gradient(#3b2a4a, #6b3f2a 70%, #4a2c1a); border-radius: 14px; overflow: hidden; container-type: inline-size; display: grid; grid-template-columns: 19% 1fr 22%; gap: 1.5%; padding: 2.5% 1.5% 7%; }
+.bb-stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - var(--stage-reserve, 150px)) * 16 / 9)); margin: 0 auto; background: linear-gradient(#3b2a4a, #6b3f2a 70%, #4a2c1a); border-radius: 14px; overflow: hidden; container-type: inline-size; display: grid; grid-template-columns: 19% 1fr 22%; gap: 1.5%; padding: 2.5% 1.5% 7%; }
 .bb-side, .bb-queue { display: flex; flex-direction: column; gap: 10px; color: #fff; min-height: 0; }
 .bb-stat { background: rgba(0,0,0,.35); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
 .bb-stat small, .bb-queue > small { opacity: .75; font-weight: 700; font-size: 12px; }
@@ -551,7 +553,7 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 .mic-now b { font-size: 18px; }
 
 /* ── 말하지 말랬잖아! 게임 화면 ───────────────── */
-.ds-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 150px); width: 100%; margin: 0 auto; background: radial-gradient(circle at 50% 40%, #1c2a5a, #070b1f); border-radius: 14px; overflow: hidden; container-type: inline-size; display: grid; grid-template-rows: auto auto 1fr 24%; gap: 2%; padding: 1.5% 2.5%; color: #fff; }
+.ds-stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - var(--stage-reserve, 150px)) * 16 / 9)); margin: 0 auto; background: radial-gradient(circle at 50% 40%, #1c2a5a, #070b1f); border-radius: 14px; overflow: hidden; container-type: inline-size; display: grid; grid-template-rows: auto auto 1fr 24%; gap: 2%; padding: 1.5% 2.5%; color: #fff; }
 .ds-stage.shake { animation: shake .5s; }
 .ds-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ds-timer { font-weight: 900; font-size: clamp(16px, 2.2cqw, 26px); }
@@ -622,5 +624,10 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 .attract-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .attract-prompt { position: absolute; left: 50%; bottom: 5.5vh; transform: translateX(-50%); padding: 12px 26px; border-radius: 99px; background: rgba(13, 15, 18, .72); color: #fff; font-weight: 800; font-size: clamp(16px, 1.6vw, 24px); white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); animation: attract-pulse 2.2s ease-in-out infinite; }
 body.attract-on { overflow: hidden; }
+.attract-btn { position: fixed; left: 16px; bottom: 16px; z-index: 30; font: inherit; font-size: 13px; font-weight: 800; color: #fff; background: rgba(31, 35, 41, .82); border: 1px solid rgba(255, 255, 255, .25); border-radius: 99px; padding: 8px 14px; min-height: 36px; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .2); opacity: .75; transition: opacity .2s; }
+.attract-btn:hover, .attract-btn:focus-visible { opacity: 1; }
+.attract-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.attract-btn[hidden] { display: none; }
+body.attract-on .attract-btn { display: none; }
 @keyframes attract-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .attract-prompt { animation: none; } }

@@ -16,6 +16,6 @@
 @media (max-width: 640px) { .qf-target { flex-wrap: wrap; gap: 4px 10px; } }
 @keyframes qf-pop { from { transform: scale(.85); } to { transform: scale(1); } }
 
-.qf-stage { max-height: calc(100vh - 230px); }
+.qf-stage { --stage-reserve: 230px; }
 .qf-timebar { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(0,0,0,.4); }
 .qf-timebar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd43b, #ff6b6b); }

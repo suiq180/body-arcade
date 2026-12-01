@@ -6,7 +6,8 @@
 //     (브라우저 보안상 입력이 있어야만 가능 → Esc로 풀려도 다음 클릭 때 다시 켜짐)
 //   - 허브에서 한동안 아무도 만지지 않으면 다시 영상으로 돌아간다
 //   - 게임·장치 준비 화면에서는 돌아가지 않는다 (카메라 게임은 가만히 서 있기도 하므로)
-// ?booth 없이 열면 평소 사이트와 똑같다.
+// ?booth 없이 열면 평소 사이트와 같고, 허브 왼쪽 아래 「▶ 홍보 영상」 버튼으로만 영상을 띄울 수 있다.
+// (부스 모드에서도 이 버튼으로 언제든 바로 영상을 띄울 수 있다)
 
 import { enterFullscreen } from './fullscreen';
 
@@ -20,6 +21,8 @@ export const ATTRACT_CONFIG = {
   keepFullscreen: true,
   /** 영상 아래 안내 문구 (빈 문자열이면 숨김) */
   prompt: '아무 버튼이나 눌러 시작하세요',
+  /** 허브 구석 영상 버튼 문구 */
+  buttonLabel: '▶ 홍보 영상',
   /** 영상이 닫힌 직후 같은 입력이 아래 화면을 누르지 않게 막는 시간(ms) */
   swallowMs: 400,
   /** 게임패드 확인 간격(ms) */
@@ -39,7 +42,8 @@ function onHub(): boolean {
   return kind !== 'play' && kind !== 'setup';
 }
 
-export function mountAttract(): void {
+export function mountAttract(opts: { booth: boolean }): void {
+  const { booth } = opts;
   const cfg = ATTRACT_CONFIG;
 
   const layer = document.createElement('div');
@@ -47,14 +51,23 @@ export function mountAttract(): void {
   layer.setAttribute('role', 'button');
   layer.setAttribute('aria-label', cfg.prompt || '시작하기');
   layer.innerHTML = `
-    <video class="attract-video" muted loop playsinline autoplay preload="auto"></video>
+    <video class="attract-video" muted loop playsinline preload="none"></video>
     ${cfg.prompt ? '<div class="attract-prompt"></div>' : ''}
   `;
   const video = layer.querySelector<HTMLVideoElement>('video')!;
-  video.src = cfg.videoSrc;
   const prompt = layer.querySelector<HTMLElement>('.attract-prompt');
   if (prompt) prompt.textContent = cfg.prompt;
   document.body.appendChild(layer);
+
+  // 허브 구석 버튼 (게임·장치 준비 화면에서는 숨김)
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'attract-btn';
+  btn.textContent = cfg.buttonLabel;
+  btn.setAttribute('aria-label', '홍보 영상 보기');
+  document.body.appendChild(btn);
+  const syncBtn = (): void => { btn.hidden = !onHub(); };
+  syncBtn();
 
   let shown = false;
   let lastInput = performance.now();
@@ -69,6 +82,7 @@ export function mountAttract(): void {
     if (shown) return;
     shown = true;
     window.scrollTo(0, 0);
+    if (!video.src) { video.preload = 'auto'; video.src = cfg.videoSrc; } // 처음 띄울 때만 영상을 받는다
     layer.classList.add('on');
     document.body.classList.add('attract-on');
     video.currentTime = 0;
@@ -88,7 +102,7 @@ export function mountAttract(): void {
   const onInput = (e?: Event): void => {
     lastInput = performance.now();
     // 클릭·키 입력 처리 중일 때만 브라우저가 전체화면을 허락한다 (게임패드는 안 됨)
-    if (cfg.keepFullscreen && e && (e.type === 'pointerdown' || (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape'))) {
+    if (booth && cfg.keepFullscreen && e && (e.type === 'pointerdown' || (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape'))) {
       enterFullscreen();
     }
     if (shown) {
@@ -105,9 +119,9 @@ export function mountAttract(): void {
   };
 
   // 캡처 단계에서 먼저 받아, 영상이 떠 있을 땐 아래 화면으로 넘기지 않는다
-  const opts = { capture: true, passive: false } as const;
+  const listenOpts = { capture: true, passive: false } as const;
   for (const type of ['pointerdown', 'click', 'keydown', 'touchstart', 'wheel'] as const) {
-    window.addEventListener(type, onInput, opts);
+    window.addEventListener(type, onInput, listenOpts);
   }
   // 마우스 이동은 대기 시간만 초기화 (영상은 닫지 않음 — 살짝 스친 것만으로 닫히지 않게)
   window.addEventListener('pointermove', () => { if (!shown) lastInput = performance.now(); }, { passive: true });
@@ -131,11 +145,14 @@ export function mountAttract(): void {
     padPrev = now;
 
     // 허브에서 오래 아무도 안 만지면 대기화면으로
-    if (!shown && onHub() && performance.now() - lastInput > cfg.idleSec * 1000) show();
+    if (booth && !shown && onHub() && performance.now() - lastInput > cfg.idleSec * 1000) show();
   }, cfg.padPollMs);
 
   // 게임으로 들어가면 대기 시간 초기화 (나와서 바로 영상이 뜨지 않게)
-  window.addEventListener('hashchange', () => { lastInput = performance.now(); });
+  window.addEventListener('hashchange', () => { lastInput = performance.now(); syncBtn(); });
 
-  show();
+  // 버튼: 누르면 바로 영상 (이 클릭은 위의 입력 처리를 먼저 거치므로 영상이 곧바로 닫히지 않는다)
+  btn.addEventListener('click', () => { lastInput = performance.now(); show(); });
+
+  if (booth) show();
 }
