@@ -73,6 +73,10 @@ button { font: inherit; color: inherit; }
 .topline { background: #1f2329; color: #c9cdd4; font-size: 12px; }
 .topline-inner { display: flex; justify-content: space-between; gap: 12px; height: 30px; align-items: center; }
 .topline b { color: var(--gold); }
+.topline-end { display: flex; align-items: center; gap: 12px; }
+.fs-btn { font: inherit; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .25); border-radius: 99px; padding: 2px 12px; height: 22px; cursor: pointer; white-space: nowrap; }
+.fs-btn:hover { background: rgba(255, 255, 255, .22); }
+.fs-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ── 로고 · 검색 ─────────────────────────── */
 .masthead { background: linear-gradient(90deg, #e8231a 0%, #ff5a1f 55%, #ff8a00 100%); color: #fff; }
@@ -611,3 +615,12 @@ kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 
 .ac-prompt em { font-style: normal; color: var(--ok); font-weight: 800; }
 .ac-map-btns { margin-top: 6px; flex-wrap: wrap; }
 @media (max-width: 760px) { .ac-panels { grid-template-columns: 1fr; } }
+
+/* 부스 대기화면 (src/shared/attract.ts, 주소 끝 ?booth) */
+.attract { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; display: none; }
+.attract.on { display: block; }
+.attract-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.attract-prompt { position: absolute; left: 50%; bottom: 5.5vh; transform: translateX(-50%); padding: 12px 26px; border-radius: 99px; background: rgba(13, 15, 18, .72); color: #fff; font-weight: 800; font-size: clamp(16px, 1.6vw, 24px); white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); animation: attract-pulse 2.2s ease-in-out infinite; }
+body.attract-on { overflow: hidden; }
+@keyframes attract-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .attract-prompt { animation: none; } }

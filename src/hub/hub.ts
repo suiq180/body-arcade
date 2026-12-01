@@ -6,6 +6,7 @@
 import { GAMES, POPULAR_RANKING, findGame, gamesForDevice, isOpen, type GameMeta } from '../games/registry';
 import { DEVICES, checkSupport, findDevice, type DeviceId } from '../shared/devices';
 import { escapeHtml } from '../shared/html';
+import { canFullscreen, isFullscreen, toggleFullscreen } from '../shared/fullscreen';
 
 /** 장치 준비 화면이 만들어진 장치 (단계별로 늘어남) */
 const SETUP_READY: DeviceId[] = ['camera', 'mic', 'rhythm', 'arcade'];
@@ -35,7 +36,10 @@ export function renderHub(root: HTMLElement, current: DeviceId): () => void {
     <div class="portal">
       <div class="topline"><div class="container topline-inner">
         <span>🎮 키보드·마우스 없이 <b>몸으로</b> 노는 미니게임 모음</span>
-        <span class="topline-right">크롬·엣지 권장 · 카메라·마이크 영상은 저장되지 않아요</span>
+        <span class="topline-end">
+          <span class="topline-right">크롬·엣지 권장 · 카메라·마이크 영상은 저장되지 않아요</span>
+          ${canFullscreen() ? '<button type="button" class="fs-btn" data-el="fsBtn"></button>' : ''}
+        </span>
       </div></div>
 
       <header class="masthead"><div class="container masthead-inner">
@@ -185,7 +189,17 @@ export function renderHub(root: HTMLElement, current: DeviceId): () => void {
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  return () => clearInterval(timer);
+  // ── 전체화면 버튼 ─────────────────────────
+  const fsBtn = root.querySelector<HTMLButtonElement>('[data-el="fsBtn"]');
+  const fsLabel = () => { if (fsBtn) fsBtn.textContent = isFullscreen() ? '⤢ 전체화면 끄기' : '⛶ 전체화면'; };
+  fsLabel();
+  fsBtn?.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', fsLabel);
+
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('fullscreenchange', fsLabel);
+  };
 }
 
 function gamesPanel(id: DeviceId, games: GameMeta[], blocked: string | null, note: string | null): string {

@@ -2,6 +2,7 @@
 //   #/device/<장치ID>  → 허브 (해당 장치 탭)
 //   #/setup/<장치ID>   → 장치 준비 화면 (테스트 모드, camera = 전신 / hand = 손 / mic / rhythm / arcade)
 //   #/play/<게임ID>    → 게임 소개 → 장치 준비 → 게임 → 결과 (아직 없는 게임은 소개 페이지만)
+//   ?booth (주소 끝)   → 부스 대기화면 켜기 (홍보 영상 무한 반복, 입력하면 허브)
 
 import './style.css';
 import { renderHub } from './hub/hub';
@@ -14,6 +15,7 @@ import { mountRhythmSetup } from './setup/rhythm-setup';
 import { mountArcadeSetup } from './setup/arcade-setup';
 import { mountPlay } from './games/play';
 import { mountGameInfo } from './games/info';
+import { isBoothMode, mountAttract } from './shared/attract';
 
 const root = document.getElementById('app')!;
 const LAST_TAB_KEY = 'arcade:last-tab';
@@ -98,3 +100,6 @@ root.addEventListener('click', (e) => {
 
 window.addEventListener('hashchange', route);
 route();
+
+// 부스 대기화면: ?booth 로 열었을 때만 (src/shared/attract.ts)
+if (isBoothMode()) mountAttract();
